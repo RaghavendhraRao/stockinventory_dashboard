@@ -1,0 +1,61 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<h2 class="mb-4">📊 Stock Usage</h2>
+
+<form method="POST" class="card p-3 mb-4">
+  <div class="row">
+    <div class="col-md-4">
+      <label>Stock Item</label>
+      <select name="stock_id" class="form-select">
+        {% for s in stocks %}
+        <option value="{{ s.id }}">{{ s.item.name }} ({{ s.quantity }} {{ s.unit }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label>Team Name</label>
+      <input type="text" name="team_name" class="form-control" required>
+    </div>
+    <div class="col-md-2">
+      <label>Used Quantity</label>
+      <input type="number" name="used_quantity" class="form-control" step="0.01" required>
+    </div>
+    <div class="col-md-3">
+      <label>Remarks</label>
+      <input type="text" name="remarks" class="form-control">
+    </div>
+  </div>
+  <div class="mt-3 text-end">
+    <button class="btn btn-success">Record Usage</button>
+  </div>
+</form>
+
+<table class="table table-bordered table-hover">
+  <thead class="table-light">
+    <tr>
+      <th>Date</th>
+      <th>Item</th>
+      <th>Team</th>
+      <th>Used Qty</th>
+      <th>Unit Cost</th>
+      <th>Total Cost</th>
+      <th>Revenue</th>
+      <th>Remarks</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for u in usages %}
+    <tr>
+      <td>{{ u.used_date.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{{ u.stock.item.name }}</td>
+      <td>{{ u.team_name }}</td>
+      <td>{{ u.used_quantity }}</td>
+      <td>{{ u.stock.purchase_price or 0 }}</td>
+      <td>{{ '%.2f'|format(u.cost) }}</td>
+      <td>{{ '%.2f'|format(u.revenue) }}</td>
+      <td>{{ u.remarks }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

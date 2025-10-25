@@ -1,110 +1,204 @@
 {% extends 'includes/base.html' %}
 {% block content %}
-<div class="content-wrapper">
-  <!-- Navbar -->
-  <nav class="navbar navbar-expand-lg navbar-light bg-light shadow-sm">
-    <div class="container-fluid">
-      <a class="navbar-brand fw-bold" href="#">🍽️ SmartDine</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ms-auto">
-          <li class="nav-item">
-            <span class="nav-link fw-semibold">Hello, {{ user.username }}!</span>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link btn btn-outline-danger btn-sm text-green" href="{{ url_for('logout') }}">
-              Logout
-            </a>
-          </li>
-        </ul>
-      </div>
-    </div>
-  </nav>
+<style>
+  body {
+    background: linear-gradient(135deg, #f3f4f7, #e9efff);
+    font-family: 'Poppins', sans-serif;
+  }
+
+  .dashboard-header {
+    text-align: center;
+    margin-top: 30px;
+  }
+
+  .dashboard-header h1 {
+    font-weight: 700;
+    color: #343a40;
+  }
+
+  .summary-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: none;
+    border-radius: 15px;
+  }
+
+  .summary-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+  }
+
+  .analytics-panel {
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 16px;
+    padding: 25px;
+    margin-top: 30px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  }
+
+  .analytics-panel h4 {
+    font-weight: 600;
+    color: #0d6efd;
+  }
+
+  .list-group-item {
+    border: none;
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+
+  .badge {
+    font-size: 0.9rem;
+  }
+
+  .chart-container {
+    margin-top: 20px;
+    background: rgba(240, 247, 255, 0.7);
+    border-radius: 15px;
+    padding: 15px;
+  }
+
+  .toggle-btn {
+    cursor: pointer;
+    color: #0d6efd;
+    font-weight: 600;
+    transition: all 0.3s ease;
+  }
+
+  .toggle-btn:hover {
+    text-decoration: underline;
+  }
+</style>
+
+<div class="container py-4">
 
   <!-- Header -->
-  <section class="content-header mt-4">
-    <h1 class="text-center">🍽️ SmartDine Restaurant Dashboard</h1>
-  </section>
+  <div class="dashboard-header">
+    <h1>🍽️ SmartDine Restaurant Dashboard</h1>
+    <p class="text-muted">Your one-stop overview of inventory, revenue & trends</p>
+  </div>
 
-  <!-- Main Summary Cards -->
-  <section class="content">
-    <div class="container mt-4">
-      <div class="row g-3 justify-content-center">
-        <!-- Total Stock Items Card -->
-        <div class="col-md-3">
-          <div id="stockCard" class="card bg-primary text-white text-center p-3" style="cursor:pointer;" data-bs-toggle="modal" data-bs-target="#stockModal">
-            <h5>Total Stock Items</h5>
-            <h2>{{ stock_count }}</h2>
-            <small>(Click to manage)</small>
-          </div>
-        </div>
-        <!-- Other Summary Cards -->
-        <div class="col-md-3">
-          <div class="card bg-success text-white text-center p-3">
-            <h5>Monthly Sales</h5>
-            <h2>$0</h2>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="card bg-warning text-dark text-center p-3">
-            <h5>Expenses</h5>
-            <h2>$0</h2>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="card bg-danger text-white text-center p-3">
-            <h5>Pending Salaries</h5>
-            <h2>0</h2>
-          </div>
-        </div>
+  <!-- Summary Cards -->
+  <div class="row g-4 mt-4">
+    <div class="col-md-3">
+      <div class="card summary-card bg-gradient-primary text-white text-center p-4" style="background: linear-gradient(135deg,#007bff,#00b4d8);">
+        <h5>Total Stock Items</h5>
+        <h2>{{ stock_count }}</h2>
+        <small>(Click below to manage)</small>
       </div>
     </div>
-  </section>
-</div>
-
-<!-- Stock Management Modal -->
-<div class="modal fade" id="stockModal" tabindex="-1" aria-labelledby="stockModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content">
-      <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title" id="stockModalLabel">📦 Stock Management</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="col-md-3">
+      <div class="card summary-card bg-gradient-success text-white text-center p-4" style="background: linear-gradient(135deg,#28a745,#a3e635);">
+        <h5>Total Revenue</h5>
+        <h2>₹{{ "%.2f"|format(total_revenue) }}</h2>
       </div>
-      <div class="modal-body">
-        <div class="row g-4 justify-content-center">
-          <div class="col-md-4">
-            <a href="{{ url_for('suppliers') }}" class="text-decoration-none">
-              <div class="card bg-success text-white text-center p-3 shadow-sm">
-                <h5>👤 Manage Suppliers</h5>
-                <p class="mb-0">Add / Edit / Delete suppliers</p>
-              </div>
-            </a>
-          </div>
-          <div class="col-md-4">
-            <a href="{{ url_for('items') }}" class="text-decoration-none">
-              <div class="card bg-warning text-dark text-center p-3 shadow-sm">
-                <h5>📦 Manage Items</h5>
-                <p class="mb-0">Add / Edit / Delete items</p>
-              </div>
-            </a>
-          </div>
-          <div class="col-md-4">
-            <a href="{{ url_for('stocks') }}" class="text-decoration-none">
-              <div class="card bg-primary text-white text-center p-3 shadow-sm">
-                <h5>📊 Manage Stock</h5>
-                <p class="mb-0">Track inventory & quantities</p>
-              </div>
-            </a>
+    </div>
+    <div class="col-md-3">
+      <div class="card summary-card bg-gradient-warning text-dark text-center p-4" style="background: linear-gradient(135deg,#ffc107,#ffcd39);">
+        <h5>Expenses</h5>
+        <h2>₹{{ "%.2f"|format(total_purchase_cost) }}</h2>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card summary-card bg-gradient-danger text-white text-center p-4" style="background: linear-gradient(135deg,#dc3545,#ff758f);">
+        <h5>Profit</h5>
+        <h2>₹{{ "%.2f"|format(profit) }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock Management Links -->
+  <div class="text-center mt-5">
+    <h4 class="fw-semibold mb-4 text-primary">🧾 Manage Restaurant Operations</h4>
+    <div class="d-flex flex-wrap justify-content-center gap-3">
+      <a href="{{ url_for('suppliers') }}" class="btn btn-outline-success rounded-pill px-4 py-2">👤 Suppliers</a>
+      <a href="{{ url_for('items') }}" class="btn btn-outline-warning rounded-pill px-4 py-2">📦 Items</a>
+      <a href="{{ url_for('stocks') }}" class="btn btn-outline-primary rounded-pill px-4 py-2">📊 Stocks</a>
+      <a href="{{ url_for('stock_check') }}" class="btn btn-outline-info rounded-pill px-4 py-2">🧾 Stock Check</a>
+    </div>
+  </div>
+
+  <!-- Analytics Panel -->
+  <div class="analytics-panel mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4>📊 Smart Insights</h4>
+      <span class="toggle-btn" data-bs-toggle="collapse" data-bs-target="#insightsCollapse" aria-expanded="false">Show / Hide Insights ⬇️</span>
+    </div>
+
+    <div class="collapse" id="insightsCollapse">
+      <div class="row">
+        <!-- Low Stock -->
+        <div class="col-md-4">
+          <h6 class="text-danger">⚠️ Low Stock Items (Below {{ threshold }})</h6>
+            <ul class="list-group">
+              {% for item, total_quantity in low_stock_items %}
+                <li class="list-group-item d-flex justify-content-between align-items-center shadow-sm">
+                  {{ item.name }}
+                  <span class="badge bg-danger">{{ "%.2f"|format(total_quantity or 0) }} {{ item.unit }}</span>
+                </li>
+              {% else %}
+                <li class="list-group-item text-muted text-center">All stocks healthy ✅</li>
+              {% endfor %}
+            </ul>
+
+        </div>
+
+        <!-- Top Used Items -->
+        <div class="col-md-4">
+          <h6 class="text-success">🔥 Top 3 Most Used Items</h6>
+          <ul class="list-group">
+            {% for u in top_used_items %}
+              <li class="list-group-item d-flex justify-content-between align-items-center shadow-sm">
+                {{ u.name }}
+                <span class="badge bg-primary">{{ '%.2f'|format(u.total_used) }} {{ u.unit }}</span>
+              </li>
+            {% else %}
+              <li class="list-group-item text-muted text-center">No usage data yet</li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <!-- Trend Chart -->
+        <div class="col-md-4">
+          <h6 class="text-info">📈 Weekly Usage Trend</h6>
+          <div class="chart-container">
+            <canvas id="usageTrendChart" height="180"></canvas>
           </div>
         </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
   </div>
 </div>
 
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const labels = {{ labels | tojson }};
+  const values = {{ values | tojson }};
+
+  const ctx = document.getElementById('usageTrendChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Usage (Qty)',
+        data: values,
+        backgroundColor: 'rgba(54, 162, 235, 0.6)',
+        borderColor: 'rgb(54, 162, 235)',
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: 'Date' } },
+        y: { beginAtZero: true, title: { display: true, text: 'Quantity Used' } }
+      }
+    }
+  });
+});
+</script>
 {% endblock %}

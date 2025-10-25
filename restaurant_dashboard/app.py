@@ -1,11 +1,14 @@
 import os
-from datetime import datetime
+
 from flask import Flask, render_template, redirect, url_for, flash, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin, LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import inspect
-from sqlalchemy import func
+
+from datetime import datetime, timedelta
+from sqlalchemy import func, desc
+
 
 # -----------------------
 # Config
@@ -79,6 +82,31 @@ class Item(db.Model):
         return f"<Item {self.name}>"
 
 
+class StockUsage(db.Model):
+    __tablename__ = 'stock_usage'
+    id = db.Column(db.Integer, primary_key=True)
+    stock_id = db.Column(db.Integer, db.ForeignKey('stock.id'), nullable=False)
+    team_name = db.Column(db.String(100), nullable=False)
+    used_quantity = db.Column(db.Float, nullable=False)
+    used_date = db.Column(db.DateTime, default=datetime.utcnow)
+    remarks = db.Column(db.String(200))
+
+    # Relationship (unique backref)
+    stock_rel = db.relationship('Stock', backref='stock_usages', lazy=True)
+
+    @property
+    def cost(self):
+        if self.stock_rel and getattr(self.stock_rel, 'purchase_price', None):
+            return self.used_quantity * self.stock_rel.purchase_price
+        return 0
+
+    @property
+    def revenue(self):
+        if self.stock_rel and getattr(self.stock_rel, 'selling_price', None):
+            return self.used_quantity * self.stock_rel.selling_price
+        return 0
+
+
 class Stock(db.Model):
     __tablename__ = 'stock'
     id = db.Column(db.Integer, primary_key=True)
@@ -89,8 +117,26 @@ class Stock(db.Model):
     purchase_date = db.Column(db.Date, default=datetime.utcnow)
     availability = db.Column(db.Boolean, default=True)
 
+    # 💰 New Fields
+    purchase_price = db.Column(db.Float, nullable=True)  # cost per unit from supplier
+    selling_price = db.Column(db.Float, nullable=True)   # price per unit when used/sold
+
+    usages = db.relationship('StockUsage', backref='stock', lazy=True)
+
     def __repr__(self):
-        return f"<Stock {self.item.name} - {self.quantity}>"
+        return f"<Stock {self.item.name} - {self.quantity} {self.unit}>"
+
+
+class StockCheck(db.Model):
+    __tablename__ = 'stock_check'
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False)
+    remaining_quantity = db.Column(db.Float, nullable=False)
+    checked_date = db.Column(db.DateTime, default=datetime.utcnow)
+    submitted_by = db.Column(db.String(100), nullable=False)
+
+    item = db.relationship('Item', backref='stock_checks', lazy=True)
+
 
 
 # -----------------------
@@ -160,18 +206,77 @@ def logout():
 @app.route('/dashboard')
 @login_required
 def dashboard():
+    # --- Summary counts ---
     supplier_count = Supplier.query.count()
     item_count = Item.query.count()
-    # stock_count = Stock.query.count()
     stock_count = Item.query.join(Stock).group_by(Item.id).count()
+
+    # --- Financial metrics ---
+    total_purchase_cost = db.session.query(func.sum(Stock.purchase_price * Stock.quantity)).scalar() or 0
+    total_usage_cost = db.session.query(func.sum(StockUsage.used_quantity * Stock.purchase_price)).join(Stock).scalar() or 0
+    total_revenue = db.session.query(func.sum(StockUsage.used_quantity * Stock.selling_price)).join(Stock).scalar() or 0
+    profit = total_revenue - total_purchase_cost
+
+    # --- Threshold setup ---
+    threshold = 10  # default minimum stock
+
+    # ✅ FIX: Low-stock items based on Item.total_quantity
+    low_stock_items = (
+        db.session.query(Item)
+        .filter(Item.total_quantity < threshold)
+        .order_by(Item.total_quantity.asc())
+        .all()
+    )
+
+    # ✅ Top 3 most-used items
+    top_used_query = (
+        db.session.query(Item.name, Item.unit, func.sum(StockUsage.used_quantity).label('total_used'))
+        .join(Stock, Stock.id == StockUsage.stock_id)
+        .join(Item, Item.id == Stock.item_id)
+        .group_by(Item.id)
+        .order_by(desc('total_used'))
+        .limit(3)
+        .all()
+    )
+    top_used_items = [
+        {'name': row.name, 'unit': row.unit, 'total_used': row.total_used}
+        for row in top_used_query
+    ]
+
+    # ✅ Weekly usage trend (7 days)
+    today = datetime.utcnow().date()
+    week_start = today - timedelta(days=6)
+    usage_data = (
+        db.session.query(
+            func.date(StockUsage.used_date).label('date'),
+            func.sum(StockUsage.used_quantity).label('total')
+        )
+        .filter(StockUsage.used_date >= week_start)
+        .group_by(func.date(StockUsage.used_date))
+        .order_by('date')
+        .all()
+    )
+    labels = [str(row.date) for row in usage_data]
+    values = [float(row.total) for row in usage_data]
+
     return render_template(
         'pages/dashboard.html',
         title="Dashboard",
         user=current_user,
         supplier_count=supplier_count,
         item_count=item_count,
-        stock_count=stock_count
+        stock_count=stock_count,
+        total_purchase_cost=total_purchase_cost,
+        total_usage_cost=total_usage_cost,
+        total_revenue=total_revenue,
+        profit=profit,
+        low_stock_items=[(i, i.total_quantity) for i in low_stock_items],
+        top_used_items=top_used_items,
+        labels=labels,
+        values=values,
+        threshold=threshold
     )
+
 
 
 # -----------------------
@@ -322,9 +427,9 @@ def stocks():
     aggregated = []
     items = Item.query.all()
     for item in items:
-        total_qty = sum([s.quantity for s in item.stocks])
+        total_qty = item.total_quantity or 0
         last_update = max([s.purchase_date for s in item.stocks], default=None)
-        availability = any([s.availability for s in item.stocks])  # ✅ Python instead of bool_or
+        availability = total_qty > 0
         aggregated.append({
             'id': item.id,
             'name': item.name,
@@ -334,7 +439,6 @@ def stocks():
             'availability': availability
         })
     return render_template('inventory/stocks.html', aggregated_stocks=aggregated)
-
 
 
 
@@ -349,34 +453,67 @@ def add_stock():
         supplier_id = int(request.form['supplier_id'])
         quantity = float(request.form['quantity'])
         unit = request.form.get('unit')
-        purchase_date_str = request.form.get('purchase_date')
+        purchase_date = datetime.strptime(request.form.get('purchase_date'), '%Y-%m-%d').date()
+        purchase_price = float(request.form.get('purchase_price') or 0)
+        selling_price = float(request.form.get('selling_price') or 0)
 
-        # Convert string to date object
-        try:
-            purchase_date = datetime.strptime(purchase_date_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash('Invalid purchase date format!', 'danger')
-            return redirect(url_for('add_stock'))
-
-        # Update total quantity for the item
         item = Item.query.get(item_id)
         if item:
-            item.total_quantity = (item.total_quantity or 0) + quantity
+            item.total_quantity = (item.total_quantity or 0) + quantity  # ✅ update remaining quantity
 
         new_stock = Stock(
             item_id=item_id,
             supplier_id=supplier_id,
             quantity=quantity,
             unit=unit,
-            purchase_date=purchase_date
+            purchase_date=purchase_date,
+            purchase_price=purchase_price,
+            selling_price=selling_price
         )
-
         db.session.add(new_stock)
         db.session.commit()
-        flash('Stock added and total quantity updated!', 'success')
+        flash('Stock added successfully!', 'success')
         return redirect(url_for('stocks'))
 
     return render_template('inventory/add_stock.html', items=items, suppliers=suppliers)
+
+
+
+
+
+@app.route('/stock_usage', methods=['GET', 'POST'])
+@login_required
+def stock_usage():
+    stocks = Stock.query.all()
+    if request.method == 'POST':
+        stock_id = int(request.form['stock_id'])
+        team_name = request.form['team_name']
+        used_quantity = float(request.form['used_quantity'])
+        remarks = request.form.get('remarks', '')
+
+        stock = Stock.query.get(stock_id)
+        if not stock:
+            flash("Invalid stock selected!", "danger")
+            return redirect(url_for('stock_usage'))
+
+        item = Item.query.get(stock.item_id)
+        if item:
+            item.total_quantity = max(0, (item.total_quantity or 0) - used_quantity)  # ✅ update remaining quantity
+
+        usage = StockUsage(
+            stock_id=stock_id,
+            team_name=team_name,
+            used_quantity=used_quantity,
+            remarks=remarks
+        )
+        db.session.add(usage)
+        db.session.commit()
+        flash('Stock usage recorded successfully!', 'success')
+        return redirect(url_for('stock_usage'))
+
+    all_usage = StockUsage.query.order_by(StockUsage.used_date.desc()).all()
+    return render_template('inventory/stock_usage.html', stocks=stocks, usages=all_usage)
+
 
 
 @app.route('/edit_stock/<int:stock_id>', methods=['GET', 'POST'])
@@ -388,24 +525,15 @@ def edit_stock(stock_id):
 
     if request.method == 'POST':
         old_quantity = stock.quantity
-
         stock.item_id = int(request.form['item_id'])
         stock.supplier_id = int(request.form['supplier_id'])
         stock.quantity = float(request.form['quantity'])
         stock.unit = request.form['unit']
+        stock.purchase_date = datetime.strptime(request.form.get('purchase_date'), '%Y-%m-%d').date()
 
-        # Convert purchase_date to Python date
-        purchase_date_str = request.form.get('purchase_date')
-        try:
-            stock.purchase_date = datetime.strptime(purchase_date_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash('Invalid purchase date format!', 'danger')
-            return redirect(url_for('edit_stock', stock_id=stock.id))
-
-        # Update total quantity for the item
         item = Item.query.get(stock.item_id)
         if item:
-            item.total_quantity = (item.total_quantity or 0) - old_quantity + stock.quantity
+            item.total_quantity = (item.total_quantity or 0) - old_quantity + stock.quantity  # ✅ sync
 
         db.session.commit()
         flash('Stock updated successfully!', 'success')
@@ -421,12 +549,44 @@ def delete_stock(stock_id):
     stock = Stock.query.get_or_404(stock_id)
     item = Item.query.get(stock.item_id)
     if item:
-        item.total_quantity = (item.total_quantity or 0) - stock.quantity
+        item.total_quantity = max(0, (item.total_quantity or 0) - stock.quantity)  # ✅ prevent negative
 
     db.session.delete(stock)
     db.session.commit()
     flash('Stock deleted successfully!', 'danger')
     return redirect(url_for('stocks'))
+
+
+@app.route('/stock_check', methods=['GET', 'POST'])
+@login_required
+def stock_check():
+    items = Item.query.all()
+    if request.method == 'POST':
+        item_id = int(request.form['item_id'])
+        remaining_quantity = float(request.form['remaining_quantity'])
+        submitted_by = current_user.username
+
+        item = Item.query.get(item_id)
+        if not item:
+            flash("Invalid item selected.", "danger")
+            return redirect(url_for('stock_check'))
+
+        check = StockCheck(
+            item_id=item_id,
+            remaining_quantity=remaining_quantity,
+            submitted_by=submitted_by
+        )
+        db.session.add(check)
+
+        # ✅ update remaining stock quantity
+        item.total_quantity = remaining_quantity
+        db.session.commit()
+        flash(f"Stock check recorded for {item.name}", "success")
+        return redirect(url_for('stock_check'))
+
+    all_checks = StockCheck.query.order_by(StockCheck.checked_date.desc()).all()
+    return render_template('inventory/stock_check.html', items=items, checks=all_checks, datetime=datetime)
+
 
 
 @app.route('/stocks_transactions')
@@ -466,24 +626,47 @@ def get_item_details(item_id):
 # -----------------------
 if __name__ == '__main__':
     with app.app_context():
-        if RESET_DB and os.path.exists(APP_DB):
-            os.remove(APP_DB)
-            print(f"🗑️ Deleted existing DB: {os.path.abspath(APP_DB)}")
+        # ✅ Reset database safely if flag is enabled
 
-        db.create_all()
-        inspector = inspect(db.engine)
-        print("📋 Tables present:", inspector.get_table_names())
+        print("📁 Current working directory:", os.getcwd())
+        print("📦 Database path will be:", os.path.abspath(APP_DB))
 
-        # Create default admin if missing
-        admin = User.query.filter_by(role='admin').first()
-        if not admin:
-            admin = User(username='admin', email='admin@smartdine.local', role='admin')
-            admin.set_password('admin123')
-            db.session.add(admin)
-            db.session.commit()
-            print("👑 Default admin created: email=admin@smartdine.local / password=admin123")
+        if RESET_DB:
+            if os.path.exists(APP_DB):
+                try:
+                    os.remove(APP_DB)
+                    print(f"🗑️ Deleted existing DB: {os.path.abspath(APP_DB)}")
+                except Exception as e:
+                    print(f"⚠️ Could not delete DB file: {e}")
+            else:
+                print("ℹ️ No existing database found, creating a new one...")
+
+            # Recreate all tables
+            db.create_all()
+            inspector = inspect(db.engine)
+            print("📋 Tables created:", inspector.get_table_names())
+
+            # ✅ Create a default admin if not already present
+            admin = User.query.filter_by(role='admin').first()
+            if not admin:
+                admin = User(
+                    username='admin',
+                    email='admin@smartdine.local',
+                    role='admin'
+                )
+                admin.set_password('admin123')
+                db.session.add(admin)
+                db.session.commit()
+                print("👑 Default admin created:")
+                print("   Email: admin@smartdine.local")
+                print("   Password: admin123")
+            else:
+                print("👑 Admin user already exists.")
+
         else:
-            print("👑 Admin user already exists.")
+            print("🟡 RESET_DB is False — using existing database.")
+            inspector = inspect(db.engine)
+            print("📋 Tables found:", inspector.get_table_names())
 
     print("▶️ Flask dev server running at http://127.0.0.1:5000")
     app.run(debug=True)
