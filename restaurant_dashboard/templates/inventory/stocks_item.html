@@ -1,0 +1,42 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h2>Stock Transactions for "{{ item.name }}"</h2>
+  <a href="{{ url_for('add_stock') }}" class="btn btn-success mb-3">+ Add Stock</a>
+  <a href="{{ url_for('stocks') }}" class="btn btn-secondary mb-3">Back to Summary</a>
+
+  {% if stocks %}
+  <table class="table table-bordered table-striped">
+    <thead>
+      <tr>
+        <th>Supplier</th>
+        <th>Quantity</th>
+        <th>Unit</th>
+        <th>Date of Purchase</th>
+        <th>Availability</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for stock in stocks %}
+      <tr>
+        <td>{{ stock.supplier.name }}</td>
+        <td>{{ stock.quantity }}</td>
+        <td>{{ stock.unit }}</td>
+        <td>{{ stock.purchase_date.strftime('%Y-%m-%d') }}</td>
+        <td>{{ 'Available' if stock.availability else 'Out of stock' }}</td>
+        <td>
+          <a href="{{ url_for('edit_stock', stock_id=stock.id) }}" class="btn btn-warning btn-sm">Edit</a>
+          <form action="{{ url_for('delete_stock', stock_id=stock.id) }}" method="POST" style="display:inline-block;">
+            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this stock entry?');">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No stock transactions found for this item.</p>
+  {% endif %}
+</div>
+{% endblock %}

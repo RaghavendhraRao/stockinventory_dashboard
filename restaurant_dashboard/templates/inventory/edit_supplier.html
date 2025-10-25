@@ -1,0 +1,26 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<div class="content-wrapper container mt-4">
+  <h2>Edit Supplier</h2>
+  <form method="POST">
+    <div class="mb-3">
+      <label class="form-label">Name</label>
+      <input type="text" class="form-control" name="name" value="{{ supplier.name }}" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Contact</label>
+      <input type="text" class="form-control" name="contact" value="{{ supplier.contact }}">
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Email</label>
+      <input type="email" class="form-control" name="email" value="{{ supplier.email }}">
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Address</label>
+      <textarea class="form-control" name="address">{{ supplier.address }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Update Supplier</button>
+    <a href="{{ url_for('suppliers') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

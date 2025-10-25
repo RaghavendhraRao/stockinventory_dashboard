@@ -1,0 +1,38 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h2>Stock Summary</h2>
+  <a href="{{ url_for('add_stock') }}" class="btn btn-success mb-3">+ Add Stock</a>
+
+  {% if aggregated_stocks %}
+  <table class="table table-bordered table-striped">
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>Quantity</th>
+        <th>Unit</th>
+        <th>Last Updated</th>
+        <th>Availability</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for stock in aggregated_stocks %}
+      <tr>
+        <td>{{ stock.name }}</td>
+        <td>{{ stock.total_quantity }}</td>
+        <td>{{ stock.unit }}</td>
+        <td>{{ stock.last_updated.strftime('%Y-%m-%d') if stock.last_updated else '' }}</td>
+        <td>{{ 'Available' if stock.availability else 'Out of stock' }}</td>
+        <td>
+          <a href="{{ url_for('stocks_item', item_id=stock.id) }}" class="btn btn-info btn-sm">View / Edit</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No stock available.</p>
+  {% endif %}
+</div>
+{% endblock %}

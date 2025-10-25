@@ -1,0 +1,110 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<div class="content-wrapper">
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-light bg-light shadow-sm">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="#">🍽️ SmartDine</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item">
+            <span class="nav-link fw-semibold">Hello, {{ user.username }}!</span>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link btn btn-outline-danger btn-sm text-green" href="{{ url_for('logout') }}">
+              Logout
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Header -->
+  <section class="content-header mt-4">
+    <h1 class="text-center">🍽️ SmartDine Restaurant Dashboard</h1>
+  </section>
+
+  <!-- Main Summary Cards -->
+  <section class="content">
+    <div class="container mt-4">
+      <div class="row g-3 justify-content-center">
+        <!-- Total Stock Items Card -->
+        <div class="col-md-3">
+          <div id="stockCard" class="card bg-primary text-white text-center p-3" style="cursor:pointer;" data-bs-toggle="modal" data-bs-target="#stockModal">
+            <h5>Total Stock Items</h5>
+            <h2>{{ stock_count }}</h2>
+            <small>(Click to manage)</small>
+          </div>
+        </div>
+        <!-- Other Summary Cards -->
+        <div class="col-md-3">
+          <div class="card bg-success text-white text-center p-3">
+            <h5>Monthly Sales</h5>
+            <h2>$0</h2>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card bg-warning text-dark text-center p-3">
+            <h5>Expenses</h5>
+            <h2>$0</h2>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card bg-danger text-white text-center p-3">
+            <h5>Pending Salaries</h5>
+            <h2>0</h2>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Stock Management Modal -->
+<div class="modal fade" id="stockModal" tabindex="-1" aria-labelledby="stockModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="stockModalLabel">📦 Stock Management</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4 justify-content-center">
+          <div class="col-md-4">
+            <a href="{{ url_for('suppliers') }}" class="text-decoration-none">
+              <div class="card bg-success text-white text-center p-3 shadow-sm">
+                <h5>👤 Manage Suppliers</h5>
+                <p class="mb-0">Add / Edit / Delete suppliers</p>
+              </div>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{{ url_for('items') }}" class="text-decoration-none">
+              <div class="card bg-warning text-dark text-center p-3 shadow-sm">
+                <h5>📦 Manage Items</h5>
+                <p class="mb-0">Add / Edit / Delete items</p>
+              </div>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{{ url_for('stocks') }}" class="text-decoration-none">
+              <div class="card bg-primary text-white text-center p-3 shadow-sm">
+                <h5>📊 Manage Stock</h5>
+                <p class="mb-0">Track inventory & quantities</p>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

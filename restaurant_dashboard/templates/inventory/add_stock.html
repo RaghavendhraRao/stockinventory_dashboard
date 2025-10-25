@@ -1,0 +1,83 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <h2>Add Stock</h2>
+
+  <form method="POST" id="addStockForm">
+    <div class="mb-3">
+      <label>Item Name</label>
+      <select class="form-control" name="item_id" id="itemSelect" required>
+        <option value="">-- Select Item --</option>
+        {% for item in items %}
+          <option value="{{ item.id }}">{{ item.name }}</option>
+        {% endfor %}
+      </select>
+      <a href="{{ url_for('add_item') }}" class="btn btn-link p-0">+ Add new item</a>
+    </div>
+
+    <div class="mb-3">
+      <label>Category</label>
+      <input type="text" class="form-control" id="itemCategory" readonly>
+    </div>
+
+    <div class="mb-3">
+      <label>Current Total Quantity Available</label>
+      <input type="text" class="form-control" id="currentQuantity" readonly>
+    </div>
+
+    <div class="mb-3">
+      <label>Unit</label>
+      <select class="form-control" id="itemUnit" name="unit" required>
+        <option value="">-- Select Unit --</option>
+        <option value="Grams">Grams</option>
+        <option value="Kilograms">Kilograms</option>
+        <option value="Liters">Liters</option>
+      </select>
+    </div>
+
+    <div class="mb-3">
+      <label>New Quantity to Add</label>
+      <input type="number" step="0.01" class="form-control" name="quantity" id="newQuantity" required>
+    </div>
+
+    <div class="mb-3">
+      <label>Supplier</label>
+      <select class="form-control" name="supplier_id" required>
+        {% for supplier in suppliers %}
+          <option value="{{ supplier.id }}">{{ supplier.name }}</option>
+        {% endfor %}
+      </select>
+      <a href="{{ url_for('add_supplier') }}" class="btn btn-link p-0">+ Add new supplier</a>
+    </div>
+
+    <div class="mb-3">
+      <label>Date of Purchase</label>
+      <input type="date" class="form-control" name="purchase_date" required>
+    </div>
+
+    <button type="submit" class="btn btn-success">Add Stock</button>
+    <a href="{{ url_for('stocks') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+
+<!-- 🔹 JavaScript for fetching item details dynamically -->
+<script>
+document.getElementById("itemSelect").addEventListener("change", function() {
+  const itemId = this.value;
+  if (!itemId) return;
+
+  fetch(`/get_item_details/${itemId}`)
+    .then(response => response.json())
+    .then(data => {
+      document.getElementById("itemCategory").value = data.category || '';
+      document.getElementById("currentQuantity").value = data.total_quantity + ' ' + (data.unit || '');
+      // Set the unit dropdown value
+      if (data.unit) {
+        document.getElementById("itemUnit").value = data.unit;
+      } else {
+        document.getElementById("itemUnit").value = '';
+      }
+    });
+});
+</script>
+{% endblock %}

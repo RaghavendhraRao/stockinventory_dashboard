@@ -1,0 +1,79 @@
+{% extends 'includes/base.html' %}
+{% block content %}
+<div class="content-wrapper container mt-4">
+  <h2>Edit Item</h2>
+  <form method="POST">
+    <!-- Item Name -->
+    <div class="mb-3">
+      <label class="form-label">Name</label>
+      <input type="text" class="form-control" name="name" value="{{ item.name }}" required>
+    </div>
+
+    <!-- Category Dropdown -->
+    <div class="mb-3">
+      <label class="form-label">Category</label>
+      <select class="form-control" name="category_id">
+        <option value="">-- Select Category --</option>
+        {% for category in categories %}
+          <option value="{{ category.id }}" {% if item.category_id == category.id %}selected{% endif %}>
+            {{ category.name }}
+          </option>
+        {% endfor %}
+      </select>
+      <a href="#" class="btn btn-link p-0" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+        + Add new category
+      </a>
+    </div>
+
+    <!-- Unit Dropdown -->
+    <div class="mb-3">
+      <label class="form-label">Unit</label>
+      <select class="form-control" name="unit">
+        <option value="">-- Select Unit --</option>
+        <option value="Grams" {% if item.unit == "Grams" %}selected{% endif %}>Grams</option>
+        <option value="Kilograms" {% if item.unit == "Kilograms" %}selected{% endif %}>Kilograms</option>
+        <option value="Liters" {% if item.unit == "Liters" %}selected{% endif %}>Liters</option>
+      </select>
+    </div>
+
+    <!-- Supplier Dropdown -->
+    <div class="mb-3">
+      <label class="form-label">Supplier</label>
+      <select class="form-control" name="supplier_id" required>
+        {% for supplier in suppliers %}
+          <option value="{{ supplier.id }}" {% if item.supplier_id == supplier.id %}selected{% endif %}>
+            {{ supplier.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <button type="submit" class="btn btn-success">Update Item</button>
+    <a href="{{ url_for('items') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+
+<!-- Modal for adding new Category -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form method="POST" action="{{ url_for('add_category') }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="addCategoryModalLabel">Add New Category</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Category Name</label>
+            <input type="text" class="form-control" name="name" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-success">Add Category</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
